@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>الأسطول الذهبي - النظام الشامل والتقارير</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#d4af37">
     <!-- Firebase SDKs -->
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
@@ -45,8 +47,20 @@
         .btn-info { background: var(--info); color: #fff; }
         .btn-sm { padding: 5px 8px; font-size: 11px; width: auto; display: inline-block; }
 
-        .field-add-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
-        .btn-add-trip-value { background: var(--info); color: #fff; border: none; padding: 4px 8px; font-size: 12px; border-radius: 4px; cursor: pointer; width: auto; }
+        .field-add-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; gap: 6px; }
+        .btn-add-trip-value { background: var(--info); color: #fff; border: none; padding: 4px 8px; font-size: 12px; border-radius: 4px; cursor: pointer; width: auto; white-space: nowrap; }
+
+        .sub-items-box { background: #1a1a1a; border: 1px dashed #444; border-radius: 6px; padding: 8px; margin-bottom: 12px; font-size: 12px; }
+        .sub-item-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #2b2b2b; gap: 8px; }
+        .sub-item-row:last-child { border-bottom: none; }
+
+        .drafts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 8px; }
+        .draft-slot { background: #1b1b1b; border: 1px solid #3c3c3c; border-radius: 8px; padding: 10px; }
+        .draft-slot.has-data { border-color: var(--primary); background: #231f12; }
+        .draft-slot-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .draft-badge { font-size: 11px; padding: 2px 6px; border-radius: 4px; }
+        .draft-badge.saved { background: var(--success); color: #fff; }
+        .draft-badge.empty { background: #333; color: var(--gray); }
 
         table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px; }
         th, td { padding: 6px; text-align: right; border-bottom: 1px solid #444; }
@@ -62,6 +76,7 @@
         .stat-box strong { font-size: 16px; color: var(--primary); }
 
         .detail-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #333; font-size: 13px; }
+        .reminder-banner { background: #2b230a; border: 1px solid var(--primary); color: #fff; padding: 12px; border-radius: 8px; margin-bottom: 15px; display: none; justify-content: space-between; align-items: center; gap: 10px; }
     </style>
 </head>
 <body>
@@ -80,9 +95,49 @@
     </div>
 
     <div class="container" id="mainContainerApp">
+        <div id="liveReminderBanner" class="reminder-banner">
+            <div>
+                <strong style="color:var(--primary);">⏰ تنبيه تسجيل الحساب اليومي:</strong>
+                <div id="liveReminderText" style="font-size:12px; margin-top:3px;">حان وقت تسجيل الحسابات اليومية!</div>
+            </div>
+            <button type="button" class="btn-sm btn-success" onclick="dismissLiveReminder()">تم الاطلاع</button>
+        </div>
 
         <!-- 1. شاشة تسجيل الإيرادات -->
         <div id="revenues" class="section active">
+            <div class="card" style="border-color:#444;">
+                <h2 style="font-size:15px;">⏰ تنبيه يومي لتسجيل الحساب (مرتين يومياً)</h2>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div>
+                        <label>ميعاد التنبيه الصباحي</label>
+                        <input type="time" id="morningReminderTime" value="09:00" onchange="saveReminderSettings()">
+                    </div>
+                    <div>
+                        <label>ميعاد التنبيه المسائي</label>
+                        <input type="time" id="eveningReminderTime" value="22:00" onchange="saveReminderSettings()">
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <label style="display:flex; align-items:center; gap:8px; margin-bottom:0; color:#fff; cursor:pointer;">
+                        <input type="checkbox" id="reminderEnabled" checked onchange="saveReminderSettings()" style="width:auto; margin-bottom:0;">
+                        تفعيل التنبيه اليومي التلقائي
+                    </label>
+                    <button type="button" class="btn-info btn-sm" onclick="requestNotificationPermissionAndTest()">تفعيل إشعارات الموبايل / تجربة تنبيه 🔔</button>
+                </div>
+            </div>
+
+            <!-- خانات الحفظ المؤقت (المسودات) بأسماء السائقين -->
+            <div class="card" style="border-color:var(--primary);">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                    <h2 style="font-size:15px; margin-bottom:0; border-bottom:none;">📌 خانات حفظ مؤقت للسائقين (بدون تسجيل في السجل)</h2>
+                    <button type="button" class="btn-info btn-sm" onclick="saveCurrentDraftForSelectedDriver()">حفظ المسودة الحالية للسائق المختار 💾</button>
+                </div>
+                <div style="font-size:12px; color:var(--gray); margin-bottom:8px;">
+                    احفظ شغل أي سائق مؤقتاً لحين اكتمال رحلاته، وتنقل لسائق آخر ثم ارجع كمل بنفس البيانات والرحلات.
+                </div>
+                <div id="driverDraftSlots" class="drafts-grid"></div>
+            </div>
+
             <div class="card">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                     <h2 id="revFormTitle" style="margin-bottom:0; border-bottom:none;">تسجيل رحلة / إيراد جديد</h2>
@@ -105,41 +160,53 @@
                         <input type="number" id="startCustody" step="any" value="0" placeholder="0" oninput="updateLiveSummary()">
                     </div>
 
+                    <!-- 1. الإيراد -->
                     <div class="field-add-bar">
                         <label style="color: var(--primary); font-weight: bold; margin-bottom:0;">مجموع الإيراد الكلي النهائي</label>
-                        <button type="button" class="btn-add-trip-value" onclick="addTripValueToField('totalRev', 'الإيراد الكلي')">+ إضافة رحلة</button>
+                        <button type="button" class="btn-add-trip-value" onclick="openItemEntryModal('totalRev', 'رحلة', 'الإيراد')">+ إضافة رحلة</button>
                     </div>
                     <input type="number" id="totalRev" step="any" required placeholder="0.00" oninput="updateLiveSummary()">
+                    <div id="list_totalRev" class="sub-items-box" style="display:none;"></div>
                     
+                    <!-- 2. البنزين -->
                     <div class="field-add-bar">
                         <label style="color: var(--primary); font-weight: bold; margin-bottom:0;">مجموع بنزين الرحلة النهائي</label>
-                        <button type="button" class="btn-add-trip-value" onclick="addTripValueToField('tripFuel', 'مصروف بنزين رحلة')">+ إضافة رحلة</button>
+                        <button type="button" class="btn-add-trip-value" onclick="openItemEntryModal('tripFuel', 'بنزين', 'البنزين')">+ إضافة بيان وسعر</button>
                     </div>
                     <input type="number" id="tripFuel" step="any" value="0" required oninput="updateLiveSummary()">
+                    <div id="list_tripFuel" class="sub-items-box" style="display:none;"></div>
 
+                    <!-- 3. المصاريف الشخصية -->
                     <div class="field-add-bar">
                         <label style="color: var(--primary); font-weight: bold; margin-bottom:0;">مجموع المصاريف الشخصية للسائق النهائي</label>
-                        <button type="button" class="btn-add-trip-value" onclick="addTripValueToField('personalExp', 'مصروف شخصي رحلة')">+ إضافة رحلة</button>
+                        <button type="button" class="btn-add-trip-value" onclick="openItemEntryModal('personalExp', 'شخصي', 'المصروف الشخصي')">+ إضافة بيان وسعر</button>
                     </div>
                     <input type="number" id="personalExp" step="any" value="0" required oninput="updateLiveSummary()">
+                    <div id="list_personalExp" class="sub-items-box" style="display:none;"></div>
 
+                    <!-- 4. كرت الطريق -->
                     <div class="field-add-bar">
                         <label style="color: var(--primary); font-weight: bold; margin-bottom:0;">إجمالي كرت طريق أو مطار النهائي</label>
-                        <button type="button" class="btn-add-trip-value" onclick="addTripValueToField('roadFee', 'كارت طريق رحلة')">+ إضافة رحلة</button>
+                        <button type="button" class="btn-add-trip-value" onclick="openItemEntryModal('roadFee', 'كرت', 'الكارت')">+ إضافة بيان وسعر</button>
                     </div>
                     <input type="number" id="roadFee" step="any" value="0" required oninput="updateLiveSummary()">
+                    <div id="list_roadFee" class="sub-items-box" style="display:none;"></div>
 
+                    <!-- 5. الأكل -->
                     <div class="field-add-bar">
                         <label style="color: var(--primary); font-weight: bold; margin-bottom:0;">إجمالي مصاريف الأكل النهائي</label>
-                        <button type="button" class="btn-add-trip-value" onclick="addTripValueToField('foodExp', 'مصروف أكل رحلة')">+ إضافة رحلة</button>
+                        <button type="button" class="btn-add-trip-value" onclick="openItemEntryModal('foodExp', 'أكل', 'الأكل')">+ إضافة بيان وسعر</button>
                     </div>
                     <input type="number" id="foodExp" step="any" value="0" required oninput="updateLiveSummary()">
+                    <div id="list_foodExp" class="sub-items-box" style="display:none;"></div>
 
+                    <!-- 6. النقدي للمالك -->
                     <div class="field-add-bar">
                         <label style="color: var(--primary); font-weight: bold; margin-bottom:0;">المبلغ النقدي المسلم للمالك</label>
-                        <button type="button" class="btn-add-trip-value" onclick="addTripValueToField('ownerCash', 'نقدي للمالك رحلة')">+ إضافة رحلة</button>
+                        <button type="button" class="btn-add-trip-value" onclick="openItemEntryModal('ownerCash', 'نقدي للمالك', 'النقدي للمالك')">+ إضافة بيان وسعر</button>
                     </div>
                     <input type="number" id="ownerCash" step="any" value="0" required oninput="updateLiveSummary()">
+                    <div id="list_ownerCash" class="sub-items-box" style="display:none;"></div>
 
                     <div style="background:#1c1c1c; padding:10px; border-radius:6px; margin:15px 0; border:1px solid #444;">
                         <label style="color:var(--primary); font-weight:bold;">بيانات النهاية (تسوية البنزين والشرط حالياً):</label>
@@ -157,8 +224,13 @@
                         <div class="detail-row"><span>إجمالي سحب السائق (المصروف الشخصي):</span> <strong id="sumDrvWithdraw">0</strong> ج.م</div>
                         <div class="detail-row"><span>الباقي للسائق:</span> <strong id="sumDrvRemaining" style="color:var(--success);">0</strong> ج.م</div>
                         
-                        <label style="margin-top:8px; color:var(--primary);">خصم أو إعطاء السائق مبلغ إضافي من حسابه (اختياري):</label>
+                        <!-- 7. خصم أو إعطاء مبلغ إضافي -->
+                        <div class="field-add-bar" style="margin-top:8px;">
+                            <label style="color:var(--primary); margin-bottom:0;">خصم أو إعطاء السائق مبلغ إضافي من حسابه (اختياري):</label>
+                            <button type="button" class="btn-add-trip-value" onclick="openItemEntryModal('extraDriverGive', 'تعديل سائق', 'خصم/إضافي سائق')">+ إضافة بيان وسعر</button>
+                        </div>
                         <input type="number" id="extraDriverGive" step="any" value="0" oninput="updateLiveSummary()">
+                        <div id="list_extraDriverGive" class="sub-items-box" style="display:none;"></div>
                         
                         <div class="detail-row"><span>الباقي للسائق بعد التعديل:</span> <strong id="sumDrvFinal" style="color:var(--success);">0</strong> ج.م</div>
                         <div class="detail-row" style="color:var(--info);"><span>المبلغ النقدي المسلم للمالك:</span> <strong id="sumOwnerCash">0</strong> ج.م</div>
@@ -170,7 +242,10 @@
                         </div>
                     </div>
 
-                    <button type="submit" id="revSubmitBtn" style="margin-top:10px;">حفظ وتوزيع الحسابات تلقائياً</button>
+                    <div class="btn-group" style="margin-top:10px;">
+                        <button type="button" class="btn-info" onclick="saveCurrentDraftForSelectedDriver()" style="flex:1;">حفظ مؤقت للسائق 💾</button>
+                        <button type="submit" id="revSubmitBtn" style="flex:2;">حفظ نهائي في السجل وتوزيع الحسابات</button>
+                    </div>
                 </form>
             </div>
 
@@ -181,7 +256,7 @@
                         <tr>
                             <th>التاريخ</th>
                             <th>السيارة / السائق</th>
-                            <th>الإيراد والمصاريف</th>
+                            <th>التفاصيل والبيان</th>
                             <th>الصافي ونسبة السائق</th>
                             <th>النقدي للمالك</th>
                             <th>تحكم</th>
@@ -458,6 +533,30 @@
 
     </div>
 
+    <!-- نافذة إضافة بند ببيان وسعر -->
+    <div id="itemEntryModal" class="modal">
+        <div class="modal-content" style="max-width:420px;">
+            <span class="close-modal" onclick="closeModal('itemEntryModal')">&times;</span>
+            <h2 id="itemEntryTitle">إضافة بند جديد</h2>
+            <form onsubmit="confirmItemEntry(event)">
+                <input type="hidden" id="itemTargetField">
+                <input type="hidden" id="itemPrefixLabel">
+                <input type="hidden" id="itemDisplayTitle">
+
+                <label id="itemSeqLabel">الرقم التلقائي:</label>
+                <input type="text" id="itemSeqPreview" readonly style="background:#222; color:var(--primary); font-weight:bold;">
+
+                <label id="itemDescLabel">البيان</label>
+                <input type="text" id="itemDescInput" required placeholder="مثال: القاهرة الإسكندرية">
+
+                <label id="itemPriceLabel">السعر (بالأرقام)</label>
+                <input type="number" id="itemPriceInput" step="any" required placeholder="0.00">
+
+                <button type="submit" class="btn-success">إضافة وتجميع تلقائي ✅</button>
+            </form>
+        </div>
+    </div>
+
     <!-- نافذة دفع إيجار السيارة الشهري -->
     <div id="carRentModal" class="modal">
         <div class="modal-content">
@@ -525,12 +624,24 @@
             <form onsubmit="submitDriverSettlement(event)">
                 <input type="hidden" id="modalSettleDriverId">
                 <label>نوع التصفية</label>
-                <select id="driverSettleType" required>
-                    <option value="كلي">تصفية كلية (تصفير الرصيد بالكامل)</option>
-                    <option value="جزئي">تصفية جزئية (دفع جزء من الحساب)</option>
+                <select id="driverSettleType" onchange="onDriverSettleTypeChange()" required>
+                    <option value="كلي">تصفية كلية (تصفير الرصيد المستحق تلقائياً)</option>
+                    <option value="جزئي">تصفية جزئية (تحديد المبلغ يدوياً)</option>
                 </select>
-                <label>المبلغ (إذا كان جزئياً)</label>
-                <input type="number" id="driverSettleAmount" step="any" placeholder="0.00">
+
+                <div id="driverSettleAutoBox" style="background:#1c1c1c; padding:10px; border-radius:6px; margin-bottom:12px; border:1px solid var(--primary);">
+                    <div class="detail-row" style="border-bottom:none;">
+                        <span>المبلغ المستحق تلقائياً:</span>
+                        <strong id="autoSettleAmountLabel" style="color:var(--primary); font-size:15px;">0.00 ج.م</strong>
+                    </div>
+                    <div id="autoSettleStatusNote" style="font-size:12px; color:var(--gray); margin-top:4px;"></div>
+                </div>
+
+                <div id="driverSettlePartialBox" style="display:none;">
+                    <label>المبلغ (في حالة التصفية الجزئية)</label>
+                    <input type="number" id="driverSettleAmount" step="any" placeholder="0.00">
+                </div>
+
                 <button type="submit" class="btn-success">تأكيد التصفية</button>
             </form>
         </div>
@@ -623,12 +734,32 @@
         let carsMap = {};
         let driversMap = {};
         let driversData = {};
+        let currentAutoSettleBalance = 0;
+
+        const ALL_BREAKDOWN_FIELDS = ['totalRev', 'tripFuel', 'personalExp', 'roadFee', 'foodExp', 'ownerCash', 'extraDriverGive'];
+
+        function createEmptyBreakdownMap() {
+            return {
+                totalRev: [],
+                tripFuel: [],
+                personalExp: [],
+                roadFee: [],
+                foodExp: [],
+                ownerCash: [],
+                extraDriverGive: []
+            };
+        }
+
+        let breakdownItems = createEmptyBreakdownMap();
 
         const urlParams = new URLSearchParams(window.location.search);
         const viewMode = urlParams.get('view');
         const viewId = urlParams.get('id');
 
         window.onload = function() {
+            loadReminderSettings();
+            setInterval(checkScheduledReminders, 20000);
+
             if (viewMode && viewId) {
                 document.getElementById('mainNavTabs').style.display = 'none';
                 if (viewMode === 'driver') renderPublicDriverView(viewId);
@@ -647,7 +778,452 @@
             loadDebtsList();
             loadAssociationsList();
             updateSecretTickerData();
+            renderDriverDraftSlots();
         };
+
+        // --- تصفير جميع خانات نموذج الإيرادات ---
+        function clearRevenueFormFields() {
+            document.getElementById('revenueForm').reset();
+            document.getElementById('startFuelLines').value = 0;
+            document.getElementById('startCustody').value = 0;
+            document.getElementById('totalRev').value = '';
+            document.getElementById('tripFuel').value = 0;
+            document.getElementById('personalExp').value = 0;
+            document.getElementById('roadFee').value = 0;
+            document.getElementById('foodExp').value = 0;
+            document.getElementById('ownerCash').value = 0;
+            document.getElementById('endFuelLines').value = 0;
+            document.getElementById('extraDriverGive').value = 0;
+            document.getElementById('startFuelMoneyLabel').innerText = '0';
+            document.getElementById('fuelDiffLabel').innerText = '0';
+
+            breakdownItems = createEmptyBreakdownMap();
+            ALL_BREAKDOWN_FIELDS.forEach(fieldId => {
+                const box = document.getElementById(`list_${fieldId}`);
+                if (box) {
+                    box.style.display = 'none';
+                    box.innerHTML = '';
+                }
+            });
+            updateLiveSummary();
+        }
+
+        // --- مسودات الحفظ المؤقت بأسماء السائقين (حتى 3 خانات) ---
+        function getDraftsStore() {
+            try {
+                return JSON.parse(localStorage.getItem('goldenFleetDriverDrafts') || '{}');
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function setDraftsStore(store) {
+            localStorage.setItem('goldenFleetDriverDrafts', JSON.stringify(store));
+        }
+
+        function renderDriverDraftSlots() {
+            const slotsContainer = document.getElementById('driverDraftSlots');
+            if (!slotsContainer) return;
+
+            const store = getDraftsStore();
+            const driverEntries = Object.keys(driversMap).slice(0, 3).map(id => ({
+                id: id,
+                name: driversMap[id]
+            }));
+
+            let slotsToRender = [...driverEntries];
+            const savedKeys = Object.keys(store);
+            for (const k of savedKeys) {
+                if (slotsToRender.length >= 3) break;
+                if (!slotsToRender.some(s => s.id === k)) {
+                    slotsToRender.push({
+                        id: k,
+                        name: store[k].driverName || 'سائق محفوظ'
+                    });
+                }
+            }
+            while (slotsToRender.length < 3) {
+                const idx = slotsToRender.length + 1;
+                slotsToRender.push({
+                    id: `slot_${idx}`,
+                    name: `خانة ${idx} (اختر سائقاً)`
+                });
+            }
+
+            slotsContainer.innerHTML = slotsToRender.map((slot, idx) => {
+                const draft = store[slot.id];
+                const hasData = !!draft;
+                const revVal = hasData ? Number(draft.totalRev || 0) : 0;
+                const tripsCount = hasData && draft.breakdownItems && draft.breakdownItems.totalRev ? draft.breakdownItems.totalRev.length : 0;
+
+                return `
+                    <div class="draft-slot ${hasData ? 'has-data' : ''}">
+                        <div class="draft-slot-header">
+                            <strong style="color:var(--primary); font-size:13px;">${idx + 1}- ${slot.name}</strong>
+                            <span class="draft-badge ${hasData ? 'saved' : 'empty'}">${hasData ? 'محفوظ مؤقتاً' : 'فارغ'}</span>
+                        </div>
+                        <div style="font-size:12px; color:${hasData ? '#fff' : 'var(--gray)'}; margin-bottom:8px;">
+                            ${hasData
+                                ? `الإيراد: <b>${revVal} ج.م</b> | الرحلات: <b>${tripsCount}</b><br><small style="color:var(--gray);">آخر حفظ: ${draft.savedAt || ''}</small>`
+                                : 'لا توجد بيانات محفوظة حالياً'}
+                        </div>
+                        <div class="btn-group" style="margin-top:4px;">
+                            <button type="button" class="btn-info btn-sm" onclick="saveCurrentDraftForSlot('${slot.id}', '${slot.name}')">حفظ هنا</button>
+                            ${hasData ? `<button type="button" class="btn-success btn-sm" onclick="loadDraftIntoForm('${slot.id}')">استرجاع / إكمال</button>` : ''}
+                            ${hasData ? `<button type="button" class="btn-danger btn-sm" onclick="deleteDraftSlot('${slot.id}')">حذف</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function saveCurrentDraftForSelectedDriver() {
+            const drvId = document.getElementById('revDriver').value;
+            if (!drvId) {
+                alert('اختر السائق أولاً من قائمة السائقين لحفظ المسودة باسمه!');
+                return;
+            }
+            const drvName = driversMap[drvId] || 'سائق';
+            saveCurrentDraftForSlot(drvId, drvName);
+        }
+
+        function saveCurrentDraftForSlot(slotId, fallbackName) {
+            const selectedDrvId = document.getElementById('revDriver').value;
+            const targetDriverId = (!slotId.startsWith('slot_')) ? slotId : (selectedDrvId || slotId);
+            const targetDriverName = driversMap[targetDriverId] || fallbackName || 'سائق';
+
+            const store = getDraftsStore();
+            if (!slotId.startsWith('slot_') && !store[slotId] && Object.keys(store).length >= 3) {
+                alert('الحد الأقصى 3 خانات حفظ مؤقتة! احذف خانة قديمة أولاً.');
+                return;
+            }
+
+            store[targetDriverId] = {
+                driverId: selectedDrvId || targetDriverId,
+                driverName: targetDriverName,
+                carId: document.getElementById('revCar').value || '',
+                startFuelLines: document.getElementById('startFuelLines').value || '0',
+                startCustody: document.getElementById('startCustody').value || '0',
+                totalRev: document.getElementById('totalRev').value || '0',
+                tripFuel: document.getElementById('tripFuel').value || '0',
+                personalExp: document.getElementById('personalExp').value || '0',
+                roadFee: document.getElementById('roadFee').value || '0',
+                foodExp: document.getElementById('foodExp').value || '0',
+                ownerCash: document.getElementById('ownerCash').value || '0',
+                endFuelLines: document.getElementById('endFuelLines').value || '0',
+                extraDriverGive: document.getElementById('extraDriverGive').value || '0',
+                breakdownItems: JSON.parse(JSON.stringify(breakdownItems)),
+                savedAt: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+            };
+
+            setDraftsStore(store);
+            renderDriverDraftSlots();
+            clearRevenueFormFields();
+            alert(`تم حفظ مسودة (${targetDriverName}) مؤقتاً وتصفير الخانات للبدء من جديد!`);
+        }
+
+        function loadDraftIntoForm(slotId) {
+            const store = getDraftsStore();
+            const draft = store[slotId];
+            if (!draft) return;
+
+            if (draft.driverId && document.getElementById('revDriver').querySelector(`option[value="${draft.driverId}"]`)) {
+                document.getElementById('revDriver').value = draft.driverId;
+            }
+            if (draft.carId && document.getElementById('revCar').querySelector(`option[value="${draft.carId}"]`)) {
+                document.getElementById('revCar').value = draft.carId;
+            }
+
+            document.getElementById('startFuelLines').value = draft.startFuelLines || 0;
+            document.getElementById('startCustody').value = draft.startCustody || 0;
+            document.getElementById('totalRev').value = draft.totalRev || 0;
+            document.getElementById('tripFuel').value = draft.tripFuel || 0;
+            document.getElementById('personalExp').value = draft.personalExp || 0;
+            document.getElementById('roadFee').value = draft.roadFee || 0;
+            document.getElementById('foodExp').value = draft.foodExp || 0;
+            document.getElementById('ownerCash').value = draft.ownerCash || 0;
+            document.getElementById('endFuelLines').value = draft.endFuelLines || 0;
+            document.getElementById('extraDriverGive').value = draft.extraDriverGive || 0;
+
+            breakdownItems = Object.assign(
+                createEmptyBreakdownMap(),
+                JSON.parse(JSON.stringify(draft.breakdownItems || {}))
+            );
+
+            ALL_BREAKDOWN_FIELDS.forEach(fieldId => {
+                recalculateBreakdownField(fieldId);
+            });
+            calculateStartFuelMoney();
+            updateLiveSummary();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function deleteDraftSlot(slotId) {
+            const store = getDraftsStore();
+            delete store[slotId];
+            setDraftsStore(store);
+            renderDriverDraftSlots();
+        }
+
+        // --- التنبيه اليومي مرتين ---
+        function loadReminderSettings() {
+            const saved = JSON.parse(localStorage.getItem('goldenFleetReminder') || 'null');
+            if (saved) {
+                document.getElementById('morningReminderTime').value = saved.morning || '09:00';
+                document.getElementById('eveningReminderTime').value = saved.evening || '22:00';
+                document.getElementById('reminderEnabled').checked = saved.enabled !== false;
+            }
+        }
+
+        function saveReminderSettings() {
+            const settings = {
+                morning: document.getElementById('morningReminderTime').value || '09:00',
+                evening: document.getElementById('eveningReminderTime').value || '22:00',
+                enabled: document.getElementById('reminderEnabled').checked
+            };
+            localStorage.setItem('goldenFleetReminder', JSON.stringify(settings));
+        }
+
+        function playReminderTone() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.4);
+            } catch (e) {}
+        }
+
+        function triggerReminderAlert(periodLabel) {
+            playReminderTone();
+            const banner = document.getElementById('liveReminderBanner');
+            const textEl = document.getElementById('liveReminderText');
+            if (banner && textEl) {
+                textEl.innerText = `تنبيه (${periodLabel}): لا تنسَ تسجيل الحسابات اليومية الآن.`;
+                banner.style.display = 'flex';
+            }
+            if ('Notification' in window && Notification.permission === 'granted') {
+                new Notification('الأسطول الذهبي - تنبيه الحساب', {
+                    body: `تنبيه (${periodLabel}): حان وقت تسجيل الحسابات اليومية.`
+                });
+            }
+        }
+
+        function checkScheduledReminders() {
+            if (viewMode && viewId) return;
+            const saved = JSON.parse(localStorage.getItem('goldenFleetReminder') || 'null');
+            if (!saved || saved.enabled === false) return;
+
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const currentHM = `${hh}:${mm}`;
+            const todayKey = now.toISOString().slice(0, 10);
+
+            if (saved.morning && currentHM === saved.morning) {
+                const key = `rem_m_${todayKey}_${saved.morning}`;
+                if (!localStorage.getItem(key)) {
+                    localStorage.setItem(key, '1');
+                    triggerReminderAlert('الصباح');
+                }
+            }
+            if (saved.evening && currentHM === saved.evening) {
+                const key = `rem_e_${todayKey}_${saved.evening}`;
+                if (!localStorage.getItem(key)) {
+                    localStorage.setItem(key, '1');
+                    triggerReminderAlert('آخر النهار');
+                }
+            }
+        }
+
+        function requestNotificationPermissionAndTest() {
+            if ('Notification' in window && Notification.permission !== 'granted') {
+                Notification.requestPermission();
+            }
+            triggerReminderAlert('تجربة');
+        }
+
+        function dismissLiveReminder() {
+            document.getElementById('liveReminderBanner').style.display = 'none';
+        }
+
+        // --- إضافة بنود مرقمة مع البيان والسعر وتجميعها تلقائياً لجميع خانات الإيراد ---
+        function openItemEntryModal(fieldId, prefixLabel, displayTitle) {
+            const nextSeq = (breakdownItems[fieldId] || []).length + 1;
+            const seqText = `${prefixLabel} ${nextSeq}`;
+
+            document.getElementById('itemTargetField').value = fieldId;
+            document.getElementById('itemPrefixLabel').value = prefixLabel;
+            document.getElementById('itemDisplayTitle').value = displayTitle;
+            document.getElementById('itemEntryTitle').innerText = `إضافة ${seqText} (${displayTitle})`;
+            document.getElementById('itemSeqLabel').innerText = `البند التلقائي:`;
+            document.getElementById('itemSeqPreview').value = seqText;
+            document.getElementById('itemDescInput').value = '';
+            document.getElementById('itemPriceInput').value = '';
+
+            if (fieldId === 'totalRev') {
+                document.getElementById('itemDescInput').placeholder = 'مثال: القاهرة الإسكندرية';
+                document.getElementById('itemPriceInput').placeholder = 'مثال: 1500';
+            } else {
+                document.getElementById('itemDescInput').placeholder = `بيان ${displayTitle}...`;
+                document.getElementById('itemPriceInput').placeholder = '0.00';
+            }
+
+            document.getElementById('itemEntryModal').style.display = 'flex';
+        }
+
+        function confirmItemEntry(e) {
+            e.preventDefault();
+            const fieldId = document.getElementById('itemTargetField').value;
+            const prefixLabel = document.getElementById('itemPrefixLabel').value;
+            const desc = document.getElementById('itemDescInput').value.trim();
+            const price = Number(document.getElementById('itemPriceInput').value);
+
+            if (isNaN(price)) return;
+
+            const seqNum = breakdownItems[fieldId].length + 1;
+            breakdownItems[fieldId].push({
+                seqLabel: `${prefixLabel} ${seqNum}`,
+                desc: desc,
+                price: price
+            });
+
+            recalculateBreakdownField(fieldId);
+            closeModal('itemEntryModal');
+        }
+
+        function removeBreakdownItem(fieldId, index) {
+            breakdownItems[fieldId].splice(index, 1);
+            const prefix = breakdownItems[fieldId][0]?.seqLabel.split(' ')[0] || 'بند';
+            breakdownItems[fieldId] = breakdownItems[fieldId].map((item, idx) => ({
+                seqLabel: `${prefix} ${idx + 1}`,
+                desc: item.desc,
+                price: item.price
+            }));
+            recalculateBreakdownField(fieldId);
+        }
+
+        function recalculateBreakdownField(fieldId) {
+            const list = breakdownItems[fieldId] || [];
+            if (list.length > 0) {
+                const sum = list.reduce((acc, item) => acc + Number(item.price || 0), 0);
+                document.getElementById(fieldId).value = sum;
+            }
+
+            const box = document.getElementById(`list_${fieldId}`);
+            if (!box) return;
+
+            if (list.length === 0) {
+                box.style.display = 'none';
+                box.innerHTML = '';
+            } else {
+                box.style.display = 'block';
+                box.innerHTML = list.map((item, idx) => `
+                    <div class="sub-item-row">
+                        <span><strong style="color:var(--primary);">${item.seqLabel}</strong> - البيان: <b>${item.desc}</b> | السعر: <strong style="color:var(--success);">${item.price} ج.م</strong></span>
+                        <button type="button" class="btn-danger btn-sm" onclick="removeBreakdownItem('${fieldId}', ${idx})">حذف</button>
+                    </div>
+                `).join('');
+            }
+            updateLiveSummary();
+        }
+
+        function formatBreakdownSummaryText(itemsArr) {
+            if (!itemsArr || !itemsArr.length) return '';
+            return itemsArr.map(i => `${i.seqLabel} (${i.desc}): ${i.price} ج.م`).join(' | ');
+        }
+
+        // --- حساب رصيد السائق الفعلي وإجمالي معاملاته ---
+        async function calculateDriverRealBalance(driverId, drv) {
+            let calculatedBalance = Number(drv.openingBalance || 0);
+            let totalWithdrawals = 0;
+            let entries = [];
+
+            const tSnap = await db.ref('trips').orderByChild('driverId').equalTo(driverId).once('value');
+            if (tSnap.exists()) {
+                tSnap.forEach(tChild => {
+                    let t = tChild.val();
+                    let tripDrvShare = Number(t.driverShare || 0);
+                    let tripPersonal = Number(t.personalExp || 0);
+                    let tripExtra = Number(t.extraGive || 0);
+                    let tripRemaining = (tripDrvShare - tripPersonal) - tripExtra;
+                    calculatedBalance += tripRemaining;
+
+                    entries.push({
+                        kind: 'trip',
+                        timestamp: t.timestamp || '-',
+                        carName: carsMap[t.carId] || 'سيارة',
+                        totalRev: Number(t.totalRev || 0),
+                        driverShare: tripDrvShare,
+                        personalExp: tripPersonal,
+                        extraGive: tripExtra,
+                        remaining: tripRemaining
+                    });
+                });
+            }
+
+            const trSnap = await db.ref('treasury_logs').once('value');
+            if (trSnap.exists()) {
+                trSnap.forEach(trChild => {
+                    let log = trChild.val();
+                    let isDriverWithdraw = (log.type === 'سحب') && (
+                        log.driverId === driverId ||
+                        (log.note && log.note.includes('دفع للسائق') && drv.name && log.note.includes(drv.name)) ||
+                        (log.note && log.note.includes('تصفية حساب سائق') && drv.name && log.note.includes(drv.name))
+                    );
+                    if (isDriverWithdraw) {
+                        let amt = Number(log.amount || 0);
+                        totalWithdrawals += amt;
+                        entries.push({
+                            kind: 'withdraw',
+                            timestamp: log.timestamp || '-',
+                            note: log.note || 'سحب / تصفية',
+                            amount: amt
+                        });
+                    }
+                });
+            }
+
+            return {
+                netBalance: calculatedBalance - totalWithdrawals,
+                totalWithdrawals: totalWithdrawals,
+                entries: entries
+            };
+        }
+
+        function buildDriverEntriesTableHtml(entries) {
+            if (!entries || !entries.length) {
+                return '<tr><td colspan="7" style="text-align:center;">لا توجد معاملات مسجلة لهذا السائق</td></tr>';
+            }
+            return entries.map(item => {
+                if (item.kind === 'withdraw') {
+                    return `
+                        <tr style="background:#261919;">
+                            <td>${item.timestamp}</td>
+                            <td colspan="4" style="color:var(--danger); font-weight:bold;">سحب / تصفية من الخزنة: ${item.note}</td>
+                            <td style="color:var(--danger); font-weight:bold;">-${item.amount} ج.م</td>
+                            <td style="color:var(--danger); font-weight:bold;">خصم ${item.amount} ج.م</td>
+                        </tr>
+                    `;
+                }
+                return `
+                    <tr>
+                        <td>${item.timestamp}</td>
+                        <td>${item.carName}</td>
+                        <td>${item.totalRev} ج.م</td>
+                        <td style="color:var(--success); font-weight:bold;">نسبة: ${item.driverShare} ج.م</td>
+                        <td>شخصي: ${item.personalExp} ج.م</td>
+                        <td>خصم/إضافي: ${item.extraGive} ج.م</td>
+                        <td style="color:var(--primary); font-weight:bold;">الباقي للرصيد: ${item.remaining} ج.م</td>
+                    </tr>
+                `;
+            }).join('');
+        }
 
         // --- شاشة إيجارات السيارات الشهرية الجديدة ---
         function loadCarRentsView() {
@@ -661,14 +1237,13 @@
                 db.ref('car_rents').on('value', rSnap => {
                     let rentsData = rSnap.val() || {};
                     let html = '';
-                    let currentYearMonth = new Date().toISOString().slice(0, 7); // مثل 2026-06
+                    let currentYearMonth = new Date().toISOString().slice(0, 7);
 
                     cSnap.forEach(child => {
                         let carId = child.key;
                         let car = child.val();
                         let monthlyRent = Number(car.monthlyRent || 0);
 
-                        // جلب سجل هذا الشهر للسيارة
                         let monthRecord = (rentsData[carId] && rentsData[carId][currentYearMonth]) ? rentsData[carId][currentYearMonth] : null;
                         
                         let paidAmt = monthRecord ? Number(monthRecord.paidAmount || 0) : 0;
@@ -717,10 +1292,7 @@
             document.getElementById('carRentModal').style.display = 'flex';
         }
 
-        function toggleRentPayTypeFields() {
-            let type = document.getElementById('rentPayType').value;
-            // يمكن تعديل السلوك هنا حسب الحاجة
-        }
+        function toggleRentPayTypeFields() {}
 
         function submitCarRentPayment(e) {
             e.preventDefault();
@@ -758,82 +1330,51 @@
             });
         }
 
-        // --- باقي واجهات المشاهدة الخاصة عبر الروابط ---
+        // --- واجهات المشاهدة الخاصة عبر الروابط ---
         function renderPublicDriverView(driverId) {
             document.getElementById('mainHeader').innerText = "الأسطول الذهبي - متابعة حساب السائق 🚖";
             let container = document.getElementById('mainContainerApp');
             
-            db.ref(`drivers/${driverId}`).once('value', dSnap => {
+            db.ref(`drivers/${driverId}`).once('value', async dSnap => {
                 if (!dSnap.exists()) {
                     container.innerHTML = '<div class="card" style="text-align:center; color:var(--danger);">عذراً، هذا الحساب غير موجود.</div>';
                     return;
                 }
                 let drv = dSnap.val();
-                db.ref('cars').once('value', cSnap => {
-                    cSnap.forEach(cc => carsMap[cc.key] = cc.val().model);
+                const cSnap = await db.ref('cars').once('value');
+                cSnap.forEach(cc => carsMap[cc.key] = cc.val().model);
 
-                    db.ref('trips').orderByChild('driverId').equalTo(driverId).once('value', tSnap => {
-                        let tripsHtml = '';
-                        let totalTripsCount = 0;
-                        let calculatedBalance = Number(drv.openingBalance || 0);
+                const summary = await calculateDriverRealBalance(driverId, drv);
+                const entriesHtml = buildDriverEntriesTableHtml(summary.entries);
+                let calcDesc = drv.calcType === 'divide3' ? 'تقسيمة على 3' : (drv.calcType === 'none' ? 'بدون نسبة' : drv.percentage + '%');
 
-                        if (tSnap.exists()) {
-                            tSnap.forEach(tChild => {
-                                let t = tChild.val();
-                                totalTripsCount++;
-                                let tripDrvShare = Number(t.driverShare || 0);
-                                let tripPersonal = Number(t.personalExp || 0);
-                                let tripExtra = Number(t.extraGive || 0);
-                                let tripRemaining = (tripDrvShare - tripPersonal) - tripExtra;
-                                calculatedBalance += tripRemaining;
-
-                                tripsHtml += `
-                                    <tr>
-                                        <td>${t.timestamp}</td>
-                                        <td>${carsMap[t.carId] || 'سيارة'}</td>
-                                        <td>${t.totalRev} ج.م</td>
-                                        <td style="color:var(--success);">${tripDrvShare} ج.م</td>
-                                        <td>${tripPersonal} ج.م</td>
-                                        <td>${tripExtra} ج.م</td>
-                                        <td style="color:var(--primary); font-weight:bold;">${tripRemaining} ج.م</td>
-                                    </tr>
-                                `;
-                            });
-                        } else {
-                            tripsHtml = '<tr><td colspan="7" style="text-align:center;">لا توجد رحلات مسجلة بعد</td></tr>';
-                        }
-
-                        let calcDesc = drv.calcType === 'divide3' ? 'تقسيمة على 3' : (drv.calcType === 'none' ? 'بدون نسبة' : drv.percentage + '%');
-
-                        container.innerHTML = `
-                            <div class="card">
-                                <h2>مرحباً بك يا كابتن / ${drv.name} 👤</h2>
-                                <div class="detail-row"><span>رقم الهاتف:</span> <strong>${drv.phone}</strong></div>
-                                <div class="detail-row"><span>العنوان:</span> <strong>${drv.address}</strong></div>
-                                <div class="detail-row"><span>طريقة النسبة:</span> <strong style="color:var(--info);">${calcDesc}</strong></div>
-                                <div class="detail-row"><span>الرصيد التراكمي المتبقي:</span> <strong style="color:var(--success); font-size:16px;">${calculatedBalance} ج.م</strong></div>
-                                <div class="detail-row"><span>إجمالي رحلاتك:</span> <strong>${totalTripsCount} رحلة</strong></div>
-                            </div>
-                            <div class="card">
-                                <h2>سجل رحلاتك التفصيلية</h2>
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            <th>التاريخ</th>
-                                            <th>السيارة</th>
-                                            <th>الإيراد</th>
-                                            <th>النسبة</th>
-                                            <th>شخصي</th>
-                                            <th>خصم/إضافي</th>
-                                            <th>الباقي</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>${tripsHtml}</tbody>
-                                </table>
-                            </div>
-                        `;
-                    });
-                });
+                container.innerHTML = `
+                    <div class="card">
+                        <h2>مرحباً بك يا كابتن / ${drv.name} 👤</h2>
+                        <div class="detail-row"><span>رقم الهاتف:</span> <strong>${drv.phone}</strong></div>
+                        <div class="detail-row"><span>العنوان:</span> <strong>${drv.address}</strong></div>
+                        <div class="detail-row"><span>طريقة النسبة:</span> <strong style="color:var(--info);">${calcDesc}</strong></div>
+                        <div class="detail-row"><span>إجمالي المسحوبات المخصومة:</span> <strong style="color:var(--danger);">${summary.totalWithdrawals} ج.م</strong></div>
+                        <div class="detail-row"><span>الرصيد التراكمي المتبقي:</span> <strong style="color:var(--success); font-size:16px;">${summary.netBalance} ج.م</strong></div>
+                    </div>
+                    <div class="card">
+                        <h2>سجل معاملاتك التفصيلية</h2>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>التاريخ</th>
+                                    <th>السيارة</th>
+                                    <th>الإيراد</th>
+                                    <th>النسبة</th>
+                                    <th>شخصي</th>
+                                    <th>خصم/إضافي</th>
+                                    <th>الباقي للرصيد</th>
+                                </tr>
+                            </thead>
+                            <tbody>${entriesHtml}</tbody>
+                        </table>
+                    </div>
+                `;
             });
         }
 
@@ -1005,13 +1546,23 @@
             let note = document.getElementById('trNote').value;
             let now = new Date();
 
-            let fullNote = `${cat} ${note ? '- ' + note : ''}`;
+            let targetName = '';
+            if (subTargetId && driversMap[subTargetId]) {
+                targetName = driversMap[subTargetId];
+            }
+
+            let fullNote = `${cat}${targetName ? ' - ' + targetName : ''}${note ? ' (' + note + ')' : ''}`;
             let updates = {};
             let treasuryRef = db.ref('treasury_logs').push().key;
 
             updates[`treasury_logs/${treasuryRef}`] = {
-                isoDate: now.toISOString(), timestamp: now.toLocaleString('ar-EG'),
-                type: type === 'سحب' ? 'سحب' : 'إيداع', amount: amt, method: 'كاش',
+                isoDate: now.toISOString(),
+                timestamp: now.toLocaleString('ar-EG'),
+                type: type === 'سحب' ? 'سحب' : 'إيداع',
+                amount: amt,
+                method: 'كاش',
+                category: cat,
+                driverId: (type === 'سحب' && cat === 'دفع للسائق') ? subTargetId : null,
                 note: fullNote
             };
 
@@ -1020,58 +1571,104 @@
             }
 
             db.ref().update(updates).then(() => {
-                alert('تمت عملية الخزنة بنجاح!');
+                alert('تمت عملية الخزنة وتحديث حساب السائق بنجاح!');
                 closeModal('treasuryActionModal');
                 updateSecretTickerData();
+                loadDriversList();
             });
         }
 
-        // --- تصفية حساب السائق ---
-        function openDriverSettlementModal(driverId) {
+        // --- تصفية حساب السائق (تلقائي في الكلي ويدوي في الجزئي) ---
+        async function openDriverSettlementModal(driverId) {
             document.getElementById('modalSettleDriverId').value = driverId;
+            document.getElementById('driverSettleType').value = 'كلي';
+            document.getElementById('driverSettleAmount').value = '';
+
+            const snap = await db.ref(`drivers/${driverId}`).once('value');
+            const drv = snap.val() || {};
+            const summary = await calculateDriverRealBalance(driverId, drv);
+            currentAutoSettleBalance = Number(summary.netBalance || 0);
+
+            updateAutoSettleUI();
+            onDriverSettleTypeChange();
             document.getElementById('driverSettleModal').style.display = 'flex';
+        }
+
+        function updateAutoSettleUI() {
+            const absVal = Math.abs(currentAutoSettleBalance).toFixed(2);
+            document.getElementById('autoSettleAmountLabel').innerText = `${absVal} ج.م`;
+            const noteEl = document.getElementById('autoSettleStatusNote');
+            if (currentAutoSettleBalance > 0) {
+                noteEl.innerText = 'المبلغ (له - مستحق للسائق وسيتم خصمه من الخزنة عند التصفية الكلية).';
+                noteEl.style.color = 'var(--success)';
+            } else if (currentAutoSettleBalance < 0) {
+                noteEl.innerText = 'المبلغ (عليه - مدين به السائق وسيتم إضافته للخزنة عند التصفية الكلية).';
+                noteEl.style.color = 'var(--danger)';
+            } else {
+                noteEl.innerText = 'الرصيد الحالي متوازن (0.00 ج.م).';
+                noteEl.style.color = 'var(--gray)';
+            }
+        }
+
+        function onDriverSettleTypeChange() {
+            const type = document.getElementById('driverSettleType').value;
+            document.getElementById('driverSettleAutoBox').style.display = (type === 'كلي') ? 'block' : 'none';
+            document.getElementById('driverSettlePartialBox').style.display = (type === 'جزئي') ? 'block' : 'none';
         }
 
         function submitDriverSettlement(e) {
             e.preventDefault();
             let driverId = document.getElementById('modalSettleDriverId').value;
             let type = document.getElementById('driverSettleType').value;
-            let amt = Number(document.getElementById('driverSettleAmount').value || 0);
+            let partialAmt = Number(document.getElementById('driverSettleAmount').value || 0);
 
-            db.ref(`drivers/${driverId}`).once('value', snap => {
+            db.ref(`drivers/${driverId}`).once('value', async snap => {
                 let drv = snap.val();
-                let currentBal = Number(drv.balance !== undefined ? drv.balance : drv.openingBalance);
-                let settleVal = type === 'كلي' ? currentBal : amt;
+                const summary = await calculateDriverRealBalance(driverId, drv);
+                let currentBal = Number(summary.netBalance || 0);
+
+                let settleSignedDelta = 0;
+                let treasuryAmount = 0;
+                let treasuryType = 'سحب';
+
+                if (type === 'كلي') {
+                    settleSignedDelta = currentBal;
+                    treasuryAmount = Math.abs(currentBal);
+                    treasuryType = currentBal >= 0 ? 'سحب' : 'إيداع';
+                } else {
+                    settleSignedDelta = partialAmt;
+                    treasuryAmount = Math.abs(partialAmt);
+                    treasuryType = partialAmt >= 0 ? 'سحب' : 'إيداع';
+                }
 
                 let updates = {};
-                updates[`drivers/${driverId}/balance`] = firebase.database.ServerValue.increment(-settleVal);
+                updates[`drivers/${driverId}/balance`] = firebase.database.ServerValue.increment(-settleSignedDelta);
 
-                let now = new Date();
-                let treasuryRef = db.ref('treasury_logs').push().key;
-                updates[`treasury_logs/${treasuryRef}`] = {
-                    isoDate: now.toISOString(), timestamp: now.toLocaleString('ar-EG'),
-                    type: 'سحب', amount: settleVal, method: 'كاش',
-                    note: `تصفية حساب سائق (${drv.name}) - ${type}`
-                };
+                if (treasuryAmount > 0) {
+                    let now = new Date();
+                    let treasuryRef = db.ref('treasury_logs').push().key;
+                    updates[`treasury_logs/${treasuryRef}`] = {
+                        isoDate: now.toISOString(),
+                        timestamp: now.toLocaleString('ar-EG'),
+                        type: treasuryType,
+                        amount: treasuryAmount,
+                        method: 'كاش',
+                        driverId: driverId,
+                        note: `تصفية حساب سائق - ${drv.name} (${type})`
+                    };
+                }
 
                 db.ref().update(updates).then(() => {
                     alert('تمت تصفية حساب السائق بنجاح!');
                     closeModal('driverSettleModal');
                     closeModal('detailModal');
+                    updateSecretTickerData();
+                    loadDriversList();
                 });
             });
         }
 
         // --- باقي الدوال المساعدة ---
-        function addTripValueToField(inputId, labelName) {
-            let val = prompt(`أدخل قيمة رحلة ${labelName} المراد إضافتها للمجموع:`);
-            if (val && !isNaN(val)) {
-                let currentVal = Number(document.getElementById(inputId).value || 0);
-                document.getElementById(inputId).value = currentVal + Number(val);
-                updateLiveSummary();
-            }
-        }
-
         function calculateStartFuelMoney() {
             let lines = Number(document.getElementById('startFuelLines').value || 0);
             document.getElementById('startFuelMoneyLabel').innerText = lines * 100;
@@ -1155,6 +1752,7 @@
                     db.ref('debts').remove();
                     db.ref('associations').remove();
                     db.ref('car_rents').remove();
+                    localStorage.removeItem('goldenFleetDriverDrafts');
                     alert("تم تصفير البرنامج بالكامل وأصبح كالجديد 🔄");
                     location.reload();
                 }
@@ -1199,6 +1797,7 @@
 
             db.ref('drivers').on('value', snapshot => {
                 let driverSelect = document.getElementById('revDriver');
+                const prevSelected = driverSelect.value;
                 driverSelect.innerHTML = '<option value="">اختر السائق</option>';
                 driversMap = {};
                 driversData = {};
@@ -1211,6 +1810,10 @@
                         driverSelect.innerHTML += `<option value="${child.key}">${drv.name} (${labelDesc})</option>`;
                     });
                 }
+                if (prevSelected && driversMap[prevSelected]) {
+                    driverSelect.value = prevSelected;
+                }
+                renderDriverDraftSlots();
                 updateLiveSummary();
             });
         }
@@ -1236,77 +1839,47 @@
             document.getElementById('modalTitle').innerText = `تفاصيل وسجل السائق 🔍`;
             document.getElementById('detailModal').style.display = 'flex';
 
-            db.ref(`drivers/${driverId}`).once('value', dSnap => {
+            db.ref(`drivers/${driverId}`).once('value', async dSnap => {
                 let drv = dSnap.val();
-                db.ref('trips').orderByChild('driverId').equalTo(driverId).once('value', tSnap => {
-                    let tripsHtml = '';
-                    let totalTripsCount = 0;
-                    let calculatedBalance = Number(drv.openingBalance || 0);
+                const summary = await calculateDriverRealBalance(driverId, drv);
+                const entriesHtml = buildDriverEntriesTableHtml(summary.entries);
+                let calcDesc = drv.calcType === 'divide3' ? 'تقسيمة على 3' : (drv.calcType === 'none' ? 'بدون نسبة' : drv.percentage + '%');
 
-                    if (tSnap.exists()) {
-                        tSnap.forEach(tChild => {
-                            let t = tChild.val();
-                            totalTripsCount++;
-                            let tripDrvShare = Number(t.driverShare || 0);
-                            let tripPersonal = Number(t.personalExp || 0);
-                            let tripExtra = Number(t.extraGive || 0);
-                            let tripRemaining = (tripDrvShare - tripPersonal) - tripExtra;
-                            calculatedBalance += tripRemaining;
-
-                            tripsHtml += `
-                                <tr>
-                                    <td>${t.timestamp}</td>
-                                    <td>${carsMap[t.carId] || 'سيارة'}</td>
-                                    <td>${t.totalRev} ج.م</td>
-                                    <td style="color:var(--success);">${tripDrvShare} ج.م</td>
-                                    <td>${tripPersonal} ج.م</td>
-                                    <td>${tripExtra} ج.م</td>
-                                    <td style="color:var(--primary); font-weight:bold;">${tripRemaining} ج.م</td>
-                                </tr>
-                            `;
-                        });
-                    } else {
-                        tripsHtml = '<tr><td colspan="7" style="text-align:center;">لا توجد رحلات مسجلة لهذا السائق</td></tr>';
-                    }
-
-                    let calcDesc = drv.calcType === 'divide3' ? 'تقسيمة على 3' : (drv.calcType === 'none' ? 'بدون نسبة' : drv.percentage + '%');
-
-                    let html = `
-                        <div style="background:#1c1c1c; padding:12px; border-radius:8px; margin-bottom:12px;">
-                            <h3 style="color:var(--primary); margin-bottom:6px;">${drv.name}</h3>
-                            <div class="detail-row"><span>رقم الهاتف:</span> <strong>${drv.phone}</strong></div>
-                            <div class="detail-row"><span>العنوان:</span> <strong>${drv.address}</strong></div>
-                            <div class="detail-row"><span>طريقة النسبة:</span> <strong style="color:var(--info);">${calcDesc}</strong></div>
-                            <div class="detail-row"><span>الرصيد التراكمي (محدث):</span> <strong style="color:var(--success);">${calculatedBalance} ج.م</strong></div>
-                            <div class="detail-row"><span>إجمالي الرحلات المسجلة:</span> <strong>${totalTripsCount} رحلة</strong></div>
-                            
-                            <div class="btn-group" style="margin-top:10px;">
-                                <button class="btn-success btn-sm" onclick="openDriverSettlementModal('${driverId}')">تصفية الحساب (كلي / جزئي) 💳</button>
-                            </div>
-
-                            <div style="margin-top:10px; background:#222; padding:8px; border-radius:6px; border:1px solid var(--primary);">
-                                <label style="color:var(--primary); font-size:12px; margin-bottom:3px;">🔗 رابط المتابعة الخاص بالسائق:</label>
-                                <input type="text" value="${driverLink}" readonly style="font-size:11px; margin-bottom:0; background:#111; color:#0f0;" onclick="this.select(); document.execCommand('copy'); alert('تم نسخ رابط السائق بنجاح!');">
-                            </div>
+                let html = `
+                    <div style="background:#1c1c1c; padding:12px; border-radius:8px; margin-bottom:12px;">
+                        <h3 style="color:var(--primary); margin-bottom:6px;">${drv.name}</h3>
+                        <div class="detail-row"><span>رقم الهاتف:</span> <strong>${drv.phone}</strong></div>
+                        <div class="detail-row"><span>العنوان:</span> <strong>${drv.address}</strong></div>
+                        <div class="detail-row"><span>طريقة النسبة:</span> <strong style="color:var(--info);">${calcDesc}</strong></div>
+                        <div class="detail-row"><span>إجمالي المسحوبات المخصومة:</span> <strong style="color:var(--danger);">${summary.totalWithdrawals} ج.م</strong></div>
+                        <div class="detail-row"><span>الرصيد التراكمي النهائي:</span> <strong style="color:var(--success);">${summary.netBalance} ج.م</strong></div>
+                        
+                        <div class="btn-group" style="margin-top:10px;">
+                            <button class="btn-success btn-sm" onclick="openDriverSettlementModal('${driverId}')">تصفية الحساب (كلي / جزئي) 💳</button>
                         </div>
-                        <h3 style="color:var(--info); font-size:15px; margin-bottom:8px;">سجل رحلات السائق التفصيلية:</h3>
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>التاريخ</th>
-                                    <th>السيارة</th>
-                                    <th>الإيراد</th>
-                                    <th>النسبة</th>
-                                    <th>شخصي</th>
-                                    <th>خصم/إضافي</th>
-                                    <th>الباقي</th>
-                                </tr>
-                            </thead>
-                            <tbody>${tripsHtml}</tbody>
-                        </table>
-                    `;
-                    document.getElementById('modalBody').innerHTML = html;
-                });
+
+                        <div style="margin-top:10px; background:#222; padding:8px; border-radius:6px; border:1px solid var(--primary);">
+                            <label style="color:var(--primary); font-size:12px; margin-bottom:3px;">🔗 رابط المتابعة الخاص بالسائق:</label>
+                            <input type="text" value="${driverLink}" readonly style="font-size:11px; margin-bottom:0; background:#111; color:#0f0;" onclick="this.select(); document.execCommand('copy'); alert('تم نسخ رابط السائق بنجاح!');">
+                        </div>
+                    </div>
+                    <h3 style="color:var(--info); font-size:15px; margin-bottom:8px;">سجل معاملات السائق التفصيلية:</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>التاريخ</th>
+                                <th>السيارة</th>
+                                <th>الإيراد</th>
+                                <th>النسبة</th>
+                                <th>شخصي</th>
+                                <th>خصم/إضافي</th>
+                                <th>الباقي للرصيد</th>
+                            </tr>
+                        </thead>
+                        <tbody>${entriesHtml}</tbody>
+                    </table>
+                `;
+                document.getElementById('modalBody').innerHTML = html;
             });
         }
 
@@ -1748,6 +2321,8 @@
             const totalExpenses = tripFuel + roadFee + foodExp;
             const netRevenue = totalRev - totalExpenses;
 
+            const savedItems = JSON.parse(JSON.stringify(breakdownItems));
+
             db.ref(`drivers/${driverId}`).once('value', async driverSnap => {
                 let driver = driverSnap.val();
                 let driverShare = calculateDriverShare(netRevenue, driver);
@@ -1768,6 +2343,7 @@
                     isoDate, timestamp, carId, driverId, totalRev, totalExpenses, netRevenue, driverShare, carShare,
                     tripFuel, personalExp, roadFee, foodExp, ownerCash,
                     startFuelLines, endFuelLines, fuelDiff, startCustody, extraGive, finalDriverRemaining,
+                    breakdownItems: savedItems,
                     treasuryLogId: treasuryRef
                 };
 
@@ -1780,8 +2356,14 @@
                 };
 
                 db.ref().update(updates).then(() => {
-                    alert('تم الحفظ وتحديث الحسابات بنجاح!');
-                    document.getElementById('revenueForm').reset();
+                    const store = getDraftsStore();
+                    if (store[driverId]) {
+                        delete store[driverId];
+                        setDraftsStore(store);
+                        renderDriverDraftSlots();
+                    }
+                    clearRevenueFormFields();
+                    alert('تم الحفظ وتحديث الحسابات وتصفير الخانات بنجاح!');
                     updateSecretTickerData();
                 });
             });
@@ -1799,10 +2381,28 @@
                         let carName = carsMap[t.carId] || 'سيارة';
                         let driverName = driversMap[t.driverId] || 'سائق';
 
+                        const bd = t.breakdownItems || {};
+                        const revDetails = formatBreakdownSummaryText(bd.totalRev);
+                        const fuelDetails = formatBreakdownSummaryText(bd.tripFuel);
+                        const personalDetails = formatBreakdownSummaryText(bd.personalExp);
+                        const roadDetails = formatBreakdownSummaryText(bd.roadFee);
+                        const foodDetails = formatBreakdownSummaryText(bd.foodExp);
+                        const ownerDetails = formatBreakdownSummaryText(bd.ownerCash);
+                        const extraDetails = formatBreakdownSummaryText(bd.extraDriverGive);
+
+                        let detailsHtml = `<div>الإجمالي: <b>${t.totalRev} ج.م</b> | المصاريف: <span style="color:var(--danger);">${t.totalExpenses || 0} ج.م</span></div>`;
+                        if (revDetails) detailsHtml += `<div style="color:var(--success); margin-top:2px;">${revDetails}</div>`;
+                        if (fuelDetails) detailsHtml += `<div style="color:var(--gray); margin-top:2px;">بنزين: ${fuelDetails}</div>`;
+                        if (personalDetails) detailsHtml += `<div style="color:var(--gray); margin-top:2px;">شخصي: ${personalDetails}</div>`;
+                        if (foodDetails) detailsHtml += `<div style="color:var(--gray); margin-top:2px;">أكل: ${foodDetails}</div>`;
+                        if (roadDetails) detailsHtml += `<div style="color:var(--gray); margin-top:2px;">كرت: ${roadDetails}</div>`;
+                        if (ownerDetails) detailsHtml += `<div style="color:var(--info); margin-top:2px;">نقدي مالك: ${ownerDetails}</div>`;
+                        if (extraDetails) detailsHtml += `<div style="color:var(--primary); margin-top:2px;">تعديل سائق: ${extraDetails}</div>`;
+
                         html = `<tr>
                             <td>${t.timestamp || '-'}</td>
                             <td><b>${carName}</b><br><small style="color:var(--gray)">${driverName}</small></td>
-                            <td>الإجمالي: ${t.totalRev} ج.م<br><small style="color:var(--danger)">المصاريف: ${t.totalExpenses || 0} ج.م</small></td>
+                            <td>${detailsHtml}</td>
                             <td style="color:var(--success);">الصافي: ${t.netRevenue} ج.م<br><small style="color:var(--primary)">نسبة السائق: ${t.driverShare || 0} ج.م</small></td>
                             <td style="color:var(--info); font-weight:bold;">${t.ownerCash || 0} ج.م</td>
                             <td><button class="btn-danger btn-sm" onclick="db.ref('trips/${key}').remove()">حذف</button></td>
@@ -1829,14 +2429,20 @@
         }
 
         function loadDriversList() {
-            db.ref('drivers').on('value', snapshot => {
+            db.ref('drivers').on('value', async snapshot => {
                 let html = '<table><tr><th>اسم السائق</th><th>النسبة</th><th>الرصيد التراكمي</th><th>إجراء</th></tr>';
                 if (!snapshot.exists()) {
                     html += '<tr><td colspan="4" style="text-align:center;">لا يوجد سائقين مسجلين</td></tr>';
                 } else {
+                    const rows = [];
                     snapshot.forEach(child => {
-                        let d = child.val(); let id = child.key;
-                        let bal = Number(d.balance !== undefined ? d.balance : (d.openingBalance || 0));
+                        rows.push({ id: child.key, val: child.val() });
+                    });
+                    for (const item of rows) {
+                        let d = item.val;
+                        let id = item.id;
+                        const summary = await calculateDriverRealBalance(id, d);
+                        let bal = Number(summary.netBalance || 0);
                         let calcDesc = d.calcType === 'divide3' ? 'تقسيمة على 3' : (d.calcType === 'none' ? 'بدون نسبة' : d.percentage + '%');
                         html += `<tr>
                             <td onclick="openDriverDetails('${id}')" style="color:var(--primary); font-weight:bold; cursor:pointer;">${d.name} 🔍</td>
@@ -1844,7 +2450,7 @@
                             <td style="color:${bal >= 0 ? 'var(--success)' : 'var(--danger)'}; font-weight:bold;">${bal} ج.م</td>
                             <td><button class="btn-danger btn-sm" onclick="db.ref('drivers/${id}').remove()">حذف</button></td>
                         </tr>`;
-                    });
+                    }
                 }
                 html += '</table>';
                 document.getElementById('driversList').innerHTML = html;
@@ -1965,4 +2571,4 @@
         }
     </script>
 </body>
-</html>
+    </html>
